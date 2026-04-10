@@ -1,25 +1,36 @@
-# 使用官方极简版 Python 3.12 镜像
+# Dockerfile
 FROM python:3.12-slim
 
-# 设置工作目录
 WORKDIR /app
 
-# 🎯 核心黑科技：直接装在系统级，并开启字节码预编译加速
+# 装到系统级 Python，不建虚拟环境 + 预编译字节码加速启动
 ENV UV_PROJECT_ENVIRONMENT="/usr/local/"
 ENV UV_COMPILE_BYTECODE=1
 
-# 1. 先把设计图和物料清单拿进来（利用 Docker 缓存机制）
-COPY pyproject.toml .
-COPY uv.lock .
+# ✅ 关键：把 src/ 加入 Python 模块搜索路径
+# 这样 from core.config import settings 才能找到
+ENV PYTHONPATH=/app/src
 
-# 2. 安装 uv 切割机，并按照清单精准进货（不装开发工具，保持瘦身）
-RUN pip install --no-cache-dir uv
-RUN uv sync --frozen --no-install-project --no-dev
+# 安装 uv（用清华镜像加速）
+RUN pip install uv --no-cache-dir \
+    -i https://pypi.tuna.tsinghua.edu.cn/simple
 
-# 3. 进货完毕后，再把咱们自己的核心业务代码搬进来
-# （注意：请确保您的核心代码都在 app 和 scripts 文件夹里）
-COPY app/ ./app/
-COPY scripts/ ./scripts/
+# 先复制依赖文件（利用 Docker 缓存层，代码变了不用重装依赖）
+COPY pyproject.toml uv.lock ./
 
-# 4. 启动 FastAPI 总电闸
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# 安装依赖（不安装 dev 组，用清华镜像加速）
+RUN uv sync --frozen --no-dev \
+    --index-url https://pypi.tuna.tsinghua.edu.cn/simple
+
+# 复制项目代码
+COPY src/agent/   ./agent/
+COPY src/core/    ./core/
+COPY src/memory/  ./memory/
+COPY src/schema/  ./schema/
+COPY src/service/ ./service/
+COPY src/run_service.py .
+
+EXPOSE 8000
+
+# 直接用 python，不需要 uv run（因为已装到系统级）
+CMD ["python", "run_service.py"]

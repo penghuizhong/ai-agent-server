@@ -1,11 +1,10 @@
-# app/schema/__init__.py
-from app.schema.models import (
+from schema.models import (
     AllModelEnum,
     OpenAIModelName,
     DeepseekModelName,
     OllamaModelName,
 )
-from app.schema.schema import (
+from schema.schema import (
     AgentInfo,
     ChatHistory,
     ChatHistoryInput,
