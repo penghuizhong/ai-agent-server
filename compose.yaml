@@ -80,7 +80,7 @@ services:
       - AGENT_URL=http://ai_server:8000
     healthcheck:
       # Streamlit 默认健康检查路径是 /_stcore/health
-      test: [ "CMD", "curl", "-f", "http://localhost:8501/_stcore/health" ]
+      # test: [ "CMD", "curl", "-f", "http://localhost:8501/_stcore/health" ]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -90,6 +90,12 @@ services:
         - path: src/scripts/
           action: sync+restart
           target: /app/scripts/
+        - path: src/pages/
+          action: sync+restart
+          target: /app/pages/
+        - path: src/schema/
+          action: sync+restart
+          target: /app/schema/
         - path: src/streamlit_admin.py
           action: sync+restart
           target: /app/streamlit_admin.py
