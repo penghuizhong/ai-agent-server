@@ -11,7 +11,7 @@ from schema import AgentInfo
 
 logger = logging.getLogger("uvicorn")
 
-DEFAULT_AGENT = "research-assistant"
+DEFAULT_AGENT = "rag-assistant"
 
 # Type alias to handle LangGraph's different agent patterns
 # - @entrypoint functions return Pregel

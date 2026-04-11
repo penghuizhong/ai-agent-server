@@ -14,8 +14,7 @@ from langgraph.prebuilt import ToolNode
 
 from agents.safeguard import Safeguard, SafeguardOutput, SafetyAssessment
 from agents.tools import database_search
-from core import settings
-from core.llm import get_llm
+from core import get_model, settings
 
 
 class AgentState(MessagesState, total=False):

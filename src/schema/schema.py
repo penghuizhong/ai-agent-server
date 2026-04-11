@@ -1,75 +1,129 @@
-# app/schema/schema.py
 from typing import Any, Literal, NotRequired
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializeAsAny
 from typing_extensions import TypedDict
 
-from schema.models import AllModelEnum, DeepseekModelName
+from schema.models import AllModelEnum, AnthropicModelName, OpenAIModelName
 
 
 class AgentInfo(BaseModel):
-    """可用 Agent 的基本信息"""
-    key: str = Field(description="Agent 标识", examples=["chatbot"])
-    description: str = Field(description="Agent 描述", examples=["制版专业问答助手"])
+    """Info about an available agent."""
+
+    key: str = Field(
+        description="Agent key.",
+        examples=["research-assistant"],
+    )
+    description: str = Field(
+        description="Description of the agent.",
+        examples=["A research assistant for generating research papers."],
+    )
+
+
+class ServiceMetadata(BaseModel):
+    """Metadata about the service including available agents and models."""
+
+    agents: list[AgentInfo] = Field(
+        description="List of available agents.",
+    )
+    models: list[AllModelEnum] = Field(
+        description="List of available LLMs.",
+    )
+    default_agent: str = Field(
+        description="Default agent used when none is specified.",
+        examples=["research-assistant"],
+    )
+    default_model: AllModelEnum = Field(
+        description="Default model used when none is specified.",
+    )
 
 
 class UserInput(BaseModel):
-    """前端发给后端的请求体"""
+    """Basic user input for the agent."""
+
     message: str = Field(
-        description="用户输入的消息",
-        examples=["西装领口怎么制版？"],
+        description="User input to the agent.",
+        examples=["What is the weather in Tokyo?"],
     )
-    model: AllModelEnum | None = Field(
-        description="指定使用的模型，不传则用服务端默认模型",
+    model: SerializeAsAny[AllModelEnum] | None = Field(
+        title="Model",
+        description="LLM Model to use for the agent. Defaults to the default model set in the settings of the service.",
         default=None,
-        examples=[DeepseekModelName.DEEPSEEK_CHAT],
+        examples=[OpenAIModelName.GPT_5_NANO, AnthropicModelName.HAIKU_45],
     )
     thread_id: str | None = Field(
-        description="会话 ID，用于多轮对话的上下文持久化",
+        description="Thread ID to persist and continue a multi-turn conversation.",
         default=None,
         examples=["847c6285-8fc9-4560-a83f-4e6285809254"],
+    )
+    user_id: str | None = Field(
+        description="User ID to persist and continue a conversation across multiple threads.",
+        default=None,
+        examples=["847c6285-8fc9-4560-a83f-4e6285809254"],
+    )
+    agent_config: dict[str, Any] = Field(
+        description="Additional configuration to pass through to the agent",
+        default={},
+        examples=[{"spicy_level": 0.8}],
     )
 
 
 class StreamInput(UserInput):
-    """流式请求体，继承 UserInput"""
+    """User input for streaming the agent's response."""
+
     stream_tokens: bool = Field(
-        description="是否逐 token 流式推送",
+        description="Whether to stream LLM tokens to the client.",
         default=True,
     )
 
 
 class ToolCall(TypedDict):
-    """工具调用信息"""
+    """Represents a request to call a tool."""
+
     name: str
+    """The name of the tool to be called."""
     args: dict[str, Any]
+    """The arguments to the tool call."""
     id: str | None
+    """An identifier associated with the tool call."""
     type: NotRequired[Literal["tool_call"]]
 
 
 class ChatMessage(BaseModel):
-    """后端返回给前端的消息体"""
+    """Message in a chat."""
+
     type: Literal["human", "ai", "tool", "custom"] = Field(
-        description="消息角色",
-        examples=["ai"],
+        description="Role of the message.",
+        examples=["human", "ai", "tool", "custom"],
     )
     content: str = Field(
-        description="消息内容",
-        examples=["西装领口制版需要先测量..."],
+        description="Content of the message.",
+        examples=["Hello, world!"],
     )
-    tool_calls: list[ToolCall] = Field(default=[])
-    tool_call_id: str | None = Field(default=None)
+    tool_calls: list[ToolCall] = Field(
+        description="Tool calls in the message.",
+        default=[],
+    )
+    tool_call_id: str | None = Field(
+        description="Tool call that this message is responding to.",
+        default=None,
+        examples=["call_Jja7J89XsjrOLA5r!MEOW!SL"],
+    )
     run_id: str | None = Field(
-        description="本次运行 ID",
+        description="Run ID of the message.",
         default=None,
+        examples=["847c6285-8fc9-4560-a83f-4e6285809254"],
     )
-    thread_id: str | None = Field(          # ✅ 新增，service.py 需要返回给前端
-        description="会话 ID，前端下次请求带上实现多轮对话",
-        default=None,
+    response_metadata: dict[str, Any] = Field(
+        description="Response metadata. For example: response headers, logprobs, token counts.",
+        default={},
     )
-    response_metadata: dict[str, Any] = Field(default={})
+    custom_data: dict[str, Any] = Field(
+        description="Custom message data.",
+        default={},
+    )
 
     def pretty_repr(self) -> str:
+        """Get a pretty representation of the message."""
         base_title = self.type.title() + " Message"
         padded = " " + base_title + " "
         sep_len = (80 - len(padded)) // 2
@@ -82,30 +136,40 @@ class ChatMessage(BaseModel):
         print(self.pretty_repr())  # noqa: T201
 
 
+class Feedback(BaseModel):  # type: ignore[no-redef]
+    """Feedback for a run, to record to LangSmith."""
+
+    run_id: str = Field(
+        description="Run ID to record feedback for.",
+        examples=["847c6285-8fc9-4560-a83f-4e6285809254"],
+    )
+    key: str = Field(
+        description="Feedback key.",
+        examples=["human-feedback-stars"],
+    )
+    score: float = Field(
+        description="Feedback score.",
+        examples=[0.8],
+    )
+    kwargs: dict[str, Any] = Field(
+        description="Additional feedback kwargs, passed to LangSmith.",
+        default={},
+        examples=[{"comment": "In-line human feedback"}],
+    )
+
+
+class FeedbackResponse(BaseModel):
+    status: Literal["success"] = "success"
+
+
 class ChatHistoryInput(BaseModel):
-    """查询历史消息的请求体"""
+    """Input for retrieving chat history."""
+
     thread_id: str = Field(
-        description="会话 ID",
+        description="Thread ID to persist and continue a multi-turn conversation.",
         examples=["847c6285-8fc9-4560-a83f-4e6285809254"],
     )
 
 
 class ChatHistory(BaseModel):
-    """历史消息响应体"""
     messages: list[ChatMessage]
-
-
-class Feedback(BaseModel):
-    """用户反馈"""
-    rating: int = Field(description="评分", ge=1, le=5)
-    comment: str | None = Field(description="评论", default=None)
-
-
-class ServiceMetadata(BaseModel):
-    """服务元数据"""
-    version: str = Field(description="服务版本")
-    description: str = Field(description="服务描述")
-
-
-class FeedbackResponse(BaseModel):
-    status: Literal["success"] = "success"

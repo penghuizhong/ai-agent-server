@@ -1,96 +1,247 @@
-# app/core/config.py
-from functools import lru_cache
-from pydantic import SecretStr, computed_field
+from enum import StrEnum
+from json import loads
+from typing import Annotated, Any
+
+from dotenv import find_dotenv
+from pydantic import (
+    BeforeValidator,
+    Field,
+    HttpUrl,
+    SecretStr,
+    TypeAdapter,
+    computed_field,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from schema.models import (
+    AllModelEnum,
+    AnthropicModelName,
+    AWSModelName,
+    AzureOpenAIModelName,
+    DeepseekModelName,
+    FakeModelName,
+    GoogleModelName,
+    GroqModelName,
+    OllamaModelName,
+    OpenAICompatibleName,
+    OpenAIModelName,
+    OpenRouterModelName,
+    Provider,
+    VertexAIModelName,
+)
+
+
+
+class LogLevel(StrEnum):
+    DEBUG = "DEBUG"
+    INFO = "INFO"
+    WARNING = "WARNING"
+    ERROR = "ERROR"
+    CRITICAL = "CRITICAL"
+
+    def to_logging_level(self) -> int:
+        """Convert to Python logging level constant."""
+        import logging
+
+        mapping = {
+            LogLevel.DEBUG: logging.DEBUG,
+            LogLevel.INFO: logging.INFO,
+            LogLevel.WARNING: logging.WARNING,
+            LogLevel.ERROR: logging.ERROR,
+            LogLevel.CRITICAL: logging.CRITICAL,
+        }
+        return mapping[self]
+
+
+def check_str_is_http(x: str) -> str:
+    http_url_adapter = TypeAdapter(HttpUrl)
+    return str(http_url_adapter.validate_python(x))
 
 
 class Settings(BaseSettings):
-    """
-    所有配置项统一在这里管理。
-    pydantic-settings 会自动按优先级读取：
-      环境变量 > .env 文件 > 下面定义的默认值
-    不需要 load_dotenv() 或 os.getenv()，BaseSettings 已内置。
-    """
-
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=find_dotenv(),
         env_file_encoding="utf-8",
+        env_ignore_empty=True,
         extra="ignore",
+        validate_default=False,
     )
+    MODE: str | None = None
 
-    # ── 1. 服务器基础 ─────────────────────────────────────
-    MODE: str = "dev"
     HOST: str = "0.0.0.0"
     PORT: int = 8000
     GRACEFUL_SHUTDOWN_TIMEOUT: int = 30
-    LOG_LEVEL: str = "INFO"
-    SERVER_URL: str = "http://127.0.0.1:8000"
+    LOG_LEVEL: LogLevel = LogLevel.WARNING
 
-    # ── 2. 安全 ───────────────────────────────────────────
-    SECRET_KEY: SecretStr = SecretStr("change-me-in-production")
+    AUTH_SECRET: SecretStr | None = None
 
-    # ── 3. PostgreSQL ─────────────────────────────────────
-    POSTGRES_USER: str = "postgres"
-    POSTGRES_PASSWORD: SecretStr = SecretStr("postgres")   # ← SecretStr 防泄露
-    POSTGRES_HOST: str = "localhost"
-    POSTGRES_PORT: int = 5432
-    POSTGRES_DB: str = "fyzb"
-    POSTGRES_APPLICATION_NAME: str = "fyzb"
+    OPENAI_API_KEY: SecretStr | None = None
+    DEEPSEEK_API_KEY: SecretStr | None = None
+    ANTHROPIC_API_KEY: SecretStr | None = None
+    GOOGLE_API_KEY: SecretStr | None = None
+    GOOGLE_APPLICATION_CREDENTIALS: SecretStr | None = None
+    GROQ_API_KEY: SecretStr | None = None
+    USE_AWS_BEDROCK: bool = False
+    OLLAMA_MODEL: str | None = None
+    OLLAMA_BASE_URL: str | None = None
+    USE_FAKE_MODEL: bool = False
+    OPENROUTER_API_KEY: str | None = None
+    
+    # embeddings 模型api key
+    DASHSCOPE_API_KEY: SecretStr | None = None
+    
 
-    # ── 4. 连接池 ─────────────────────────────────────────
-    DB_POOL_MIN_SIZE: int = 1
-    DB_POOL_MAX_SIZE: int = 10
-    MEMORY_POOL_MAX_SIZE: int = 5
+    # If DEFAULT_MODEL is None, it will be set in model_post_init
+    DEFAULT_MODEL: AllModelEnum | None = None  # type: ignore[assignment]
+    AVAILABLE_MODELS: set[AllModelEnum] = set()  # type: ignore[assignment]
 
-    # ── 5. 大模型 ─────────────────────────────────────────
-    DEEPSEEK_API_KEY: SecretStr | None = None              # ← SecretStr
-    DEEPSEEK_API_BASE: str = "https://api.deepseek.com"
-    AGENT_MODEL: str = "deepseek-chat"
-    DEFAULT_MODEL: str = "deepseek-chat"
+    # Set openai compatible api, mainly used for proof of concept
+    COMPATIBLE_MODEL: str | None = None
+    COMPATIBLE_API_KEY: SecretStr | None = None
+    COMPATIBLE_BASE_URL: str | None = None
 
-    # ── 6. 计算属性：数据库连接串 ─────────────────────────
+    OPENWEATHERMAP_API_KEY: SecretStr | None = None
 
-    @computed_field
+    # MCP Configuration
+    GITHUB_PAT: SecretStr | None = None
+    MCP_GITHUB_SERVER_URL: str = "https://api.githubcopilot.com/mcp/"
+
+    LANGCHAIN_TRACING_V2: bool = False
+    LANGCHAIN_PROJECT: str = "default"
+    LANGCHAIN_ENDPOINT: Annotated[str, BeforeValidator(check_str_is_http)] = (
+        "https://api.smith.langchain.com"
+    )
+    LANGCHAIN_API_KEY: SecretStr | None = None
+
+    LANGFUSE_TRACING: bool = False
+    LANGFUSE_HOST: Annotated[str, BeforeValidator(check_str_is_http)] = "https://cloud.langfuse.com"
+    LANGFUSE_PUBLIC_KEY: SecretStr | None = None
+    LANGFUSE_SECRET_KEY: SecretStr | None = None
+
+
+    # PostgreSQL Configuration
+    POSTGRES_USER: str | None = None
+    POSTGRES_PASSWORD: SecretStr | None = None
+    POSTGRES_HOST: str | None = None
+    POSTGRES_PORT: int | None = None
+    POSTGRES_DB: str | None = None
+    POSTGRES_APPLICATION_NAME: str | None = None
+    POSTGRES_MIN_CONNECTIONS_PER_POOL: int = 1
+    POSTGRES_MAX_CONNECTIONS_PER_POOL: int = 5
+    
+    TABLE_NAME_PREFIX: str = "agent_server_"  # Prefix for all tables created by the application in PostgreSQL
+
+    EMBEDDING_MODEL_NAME: str | None = None
+
+    # Azure OpenAI Settings
+    AZURE_OPENAI_API_KEY: SecretStr | None = None
+    AZURE_OPENAI_ENDPOINT: str | None = None
+    AZURE_OPENAI_API_VERSION: str = "2024-02-15-preview"
+    AZURE_OPENAI_DEPLOYMENT_MAP: dict[str, str] = Field(
+        default_factory=dict, description="Map of model names to Azure deployment IDs"
+    )
+
+    def model_post_init(self, __context: Any) -> None:
+        api_keys = {
+            Provider.OPENAI: self.OPENAI_API_KEY,
+            Provider.OPENAI_COMPATIBLE: self.COMPATIBLE_BASE_URL and self.COMPATIBLE_MODEL,
+            Provider.DEEPSEEK: self.DEEPSEEK_API_KEY,
+            Provider.ANTHROPIC: self.ANTHROPIC_API_KEY,
+            Provider.GOOGLE: self.GOOGLE_API_KEY,
+            Provider.VERTEXAI: self.GOOGLE_APPLICATION_CREDENTIALS,
+            Provider.GROQ: self.GROQ_API_KEY,
+            Provider.AWS: self.USE_AWS_BEDROCK,
+            Provider.OLLAMA: self.OLLAMA_MODEL,
+            Provider.FAKE: self.USE_FAKE_MODEL,
+            Provider.AZURE_OPENAI: self.AZURE_OPENAI_API_KEY,
+            Provider.OPENROUTER: self.OPENROUTER_API_KEY,
+        }
+        active_keys = [k for k, v in api_keys.items() if v]
+        if not active_keys:
+            raise ValueError("At least one LLM API key must be provided.")
+
+        for provider in active_keys:
+            match provider:
+                case Provider.OPENAI:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = OpenAIModelName.GPT_5_NANO
+                    self.AVAILABLE_MODELS.update(set(OpenAIModelName))
+                case Provider.OPENAI_COMPATIBLE:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = OpenAICompatibleName.OPENAI_COMPATIBLE
+                    self.AVAILABLE_MODELS.update(set(OpenAICompatibleName))
+                case Provider.DEEPSEEK:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = DeepseekModelName.DEEPSEEK_CHAT
+                    self.AVAILABLE_MODELS.update(set(DeepseekModelName))
+                case Provider.ANTHROPIC:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = AnthropicModelName.HAIKU_45
+                    self.AVAILABLE_MODELS.update(set(AnthropicModelName))
+                case Provider.GOOGLE:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = GoogleModelName.GEMINI_20_FLASH
+                    self.AVAILABLE_MODELS.update(set(GoogleModelName))
+                case Provider.VERTEXAI:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = VertexAIModelName.GEMINI_20_FLASH
+                    self.AVAILABLE_MODELS.update(set(VertexAIModelName))
+                case Provider.GROQ:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = GroqModelName.LLAMA_31_8B
+                    self.AVAILABLE_MODELS.update(set(GroqModelName))
+                case Provider.AWS:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = AWSModelName.BEDROCK_HAIKU
+                    self.AVAILABLE_MODELS.update(set(AWSModelName))
+                case Provider.OLLAMA:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = OllamaModelName.OLLAMA_GENERIC
+                    self.AVAILABLE_MODELS.update(set(OllamaModelName))
+                case Provider.OPENROUTER:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = OpenRouterModelName.GEMINI_25_FLASH
+                    self.AVAILABLE_MODELS.update(set(OpenRouterModelName))
+                case Provider.FAKE:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = FakeModelName.FAKE
+                    self.AVAILABLE_MODELS.update(set(FakeModelName))
+                case Provider.AZURE_OPENAI:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = AzureOpenAIModelName.AZURE_GPT_4O_MINI
+                    self.AVAILABLE_MODELS.update(set(AzureOpenAIModelName))
+                    # Validate Azure OpenAI settings if Azure provider is available
+                    if not self.AZURE_OPENAI_API_KEY:
+                        raise ValueError("AZURE_OPENAI_API_KEY must be set")
+                    if not self.AZURE_OPENAI_ENDPOINT:
+                        raise ValueError("AZURE_OPENAI_ENDPOINT must be set")
+                    if not self.AZURE_OPENAI_DEPLOYMENT_MAP:
+                        raise ValueError("AZURE_OPENAI_DEPLOYMENT_MAP must be set")
+
+                    # Parse deployment map if it's a string
+                    if isinstance(self.AZURE_OPENAI_DEPLOYMENT_MAP, str):
+                        try:
+                            self.AZURE_OPENAI_DEPLOYMENT_MAP = loads(
+                                self.AZURE_OPENAI_DEPLOYMENT_MAP
+                            )
+                        except Exception as e:
+                            raise ValueError(f"Invalid AZURE_OPENAI_DEPLOYMENT_MAP JSON: {e}")
+
+                    # Validate required deployments exist
+                    required_models = {"gpt-4o", "gpt-4o-mini"}
+                    missing_models = required_models - set(self.AZURE_OPENAI_DEPLOYMENT_MAP.keys())
+                    if missing_models:
+                        raise ValueError(f"Missing required Azure deployments: {missing_models}")
+                case _:
+                    raise ValueError(f"Unknown provider: {provider}")
+
+    @computed_field  # type: ignore[prop-decorator]
     @property
-    def DATABASE_URL(self) -> str:
-        """SQLAlchemy 异步连接串（psycopg3 驱动）"""
-        pwd = self.POSTGRES_PASSWORD.get_secret_value()
-        return (
-            f"postgresql+psycopg://{self.POSTGRES_USER}:{pwd}"
-            f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
-        )
-
-    @computed_field
-    @property
-    def PSYCOPG_DSN(self) -> str:
-        """LangGraph Saver/Store 用的纯 psycopg 连接串"""
-        pwd = self.POSTGRES_PASSWORD.get_secret_value()
-        return (
-            f"postgresql://{self.POSTGRES_USER}:{pwd}"
-            f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
-        )
-
-    @computed_field
-    @property
-    def VECTOR_DB_URL(self) -> str:
-        """pgvector 向量库连接串（复用同一个 PostgreSQL 实例）"""
-        pwd = self.POSTGRES_PASSWORD.get_secret_value()
-        return (
-            f"postgresql+psycopg://{self.POSTGRES_USER}:{pwd}"
-            f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}_vector"
-        )
-
-    # ── 7. 工具方法 ───────────────────────────────────────
+    def BASE_URL(self) -> str:
+        return f"http://{self.HOST}:{self.PORT}"
 
     def is_dev(self) -> bool:
         return self.MODE == "dev"
 
 
-# 全局单例，用 lru_cache 保证只实例化一次
-# 测试时可以 mock get_settings() 来替换配置
-@lru_cache(maxsize=1)
-def get_settings() -> Settings:
-    return Settings()
-
-
-settings = get_settings()
+settings = Settings()

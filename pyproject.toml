@@ -18,10 +18,12 @@ dependencies = [
     # ==========================================
     "fastapi ~=0.115.5",
     "uvicorn ~=0.32.1",
-    "pydantic>=2.11.5",
+    "pydantic ~=2.11.5",
     "pydantic-settings ~=2.10.1",
     "python-dotenv ~=1.0.1",
     "httpx ~=0.28.0",
+
+     "streamlit ~=1.52.0",
 
     # ==========================================
     # 2. 数据库与 ORM (PostgreSQL 体系)
@@ -29,6 +31,7 @@ dependencies = [
     "sqlalchemy ~=2.0.36",
     "psycopg[binary,pool] ~=3.2.4",
     "pgvector ~=0.3.6",
+
 
     # ==========================================
     # 3. AI 工作流编排 (LangChain + LangGraph)
@@ -38,22 +41,33 @@ dependencies = [
     "langchain ~=1.0.5",
     "langchain-core ~=1.0.0",
     "langchain-community ~=0.4.1",
-    "langchain-ollama ~=1.0.0",
-    "langchain-openai ~=1.0.2",
+    "langchain-postgres ~=0.0.12",
     "langgraph ~=1.0.0",
     "langgraph-checkpoint-postgres ~=2.0.13",
     "langsmith ~=0.4.0",
+    "langfuse >=2.65.0",
+
+    "langchain-anthropic ~=1.0.0",
+    "langchain-aws ~=1.0.0",
+    "langchain-google-genai ~=3.0.0",
+    "langchain-google-vertexai>=3.0.3",
+    "langchain-groq ~=1.0.1",
+    "langchain-ollama ~=1.0.0",
+    "langchain-openai ~=1.0.2",
 
     # ==========================================
     # 4. 专业知识检索 (LlamaIndex)
     # ==========================================
-    "llama-index >=0.14.0,<0.15.0",
+    "llama-index ~=0.14.17",
+    "llama-index-embeddings-dashscope ~=0.5.0",
+    "llama-index-vector-stores-postgres ~=0.6.0",
+    "llama-index-readers-file ~=0.5.2", 
 
-    # ==========================================
-    # 5. 文档解析工具
-    # ==========================================
-    "pypdf ~=5.3.0",
-    "docx2txt ~=0.8",
+    "unstructured >=0.16.0",
+    "unstructured[md] >=0.16",
+
+   
+
 
     # ==========================================
     # 6. 监控与成本控制
@@ -73,6 +87,19 @@ dev = [
     "mypy",
 ]
 
+client = [
+    "httpx~=0.28.0",
+    "pydantic ~=2.11.5",
+    "python-dotenv ~=1.0.1",
+    "streamlit~=1.52.0",
+    "llama-index ~=0.14.17",
+    "llama-index-embeddings-dashscope ~=0.5.0",
+    "llama-index-vector-stores-postgres ~=0.6.0",
+    "llama-index-readers-file ~=0.5.2", 
+    "unstructured >=0.16.0",
+    "unstructured[md] >=0.16",
+]
+
 # ==========================================
 # 📐 代码规范与测试配置
 # ==========================================
@@ -87,7 +114,18 @@ extend-select = ["I", "U"]
 pythonpath = ["src"]
 asyncio_default_fixture_loop_scope = "function"
 
+[tool.pytest_env]
+OPENAI_API_KEY = "sk-fake-openai-key"
+
 [tool.mypy]
 plugins = "pydantic.mypy"
+exclude = "src/streamlit_admin.py"
 
+[[tool.mypy.overrides]]
+module = ["numexpr.*"]
+follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+module = ["langchain_mcp_adapters.*"]
+ignore_missing_imports = true
 

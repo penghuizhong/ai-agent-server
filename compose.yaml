@@ -5,6 +5,7 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     container_name: fyzb_postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -23,8 +24,9 @@ services:
   ai_server:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: docker/Dockerfile.service
     container_name: fyzb_server
+    restart: unless-stopped
     env_file:
       - .env
     environment:
@@ -54,6 +56,43 @@ services:
         - path: src/memory/
           action: sync+restart
           target: /app/memory/
+        - path: src/scripts/
+          action: sync+restart
+          target: /app/scripts/
+
+  streamlit_admin:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.streamlit
+    container_name: fyzb_streamlit_admin
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    # 增加数据库依赖，确保数据库启动后再运行管理后台
+    depends_on:
+      postgres:
+        condition: service_healthy # 确保数据库彻底准备好
+      ai_server:
+        condition: service_started # 确保后端服务已启动
+    env_file:
+      - .env # 注入数据库和 API KEY 配置
+    environment:
+      - AGENT_URL=http://ai_server:8000
+    healthcheck:
+      # Streamlit 默认健康检查路径是 /_stcore/health
+      test: [ "CMD", "curl", "-f", "http://localhost:8501/_stcore/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    develop:
+      watch:
+        # 监听整个 scripts 目录，这样改 ingest.py 也会触发
+        - path: src/scripts/
+          action: sync+restart
+          target: /app/scripts/
+        - path: src/streamlit_admin.py
+          action: sync+restart
+          target: /app/streamlit_admin.py
 
 volumes:
   postgres_data:
