@@ -104,14 +104,14 @@ async def fetch_chunks(engine: AsyncEngine, table: str, search: str = "", offset
         if search:
             count_sql = text(f'SELECT COUNT(*) FROM "{safe_table}" WHERE text ILIKE :q')
             total = (await conn.execute(count_sql, {"q": f"%{search}%"})).scalar()
-            # 删除了 created_at，使用 node_id 排序保证稳定分页
-            data_sql = text(f'SELECT id, text, metadata_, node_id FROM "{safe_table}" WHERE text ILIKE :q ORDER BY node_id LIMIT :lim OFFSET :off')
+            # 💥 关键修复：将 node_id 替换为 id，按物理写入顺序正序排列
+            data_sql = text(f'SELECT id, text, metadata_, node_id FROM "{safe_table}" WHERE text ILIKE :q ORDER BY id ASC LIMIT :lim OFFSET :off')
             rows = await conn.execute(data_sql, {"q": f"%{search}%", "lim": limit, "off": offset})
         else:
             count_sql = text(f'SELECT COUNT(*) FROM "{safe_table}"')
             total = (await conn.execute(count_sql)).scalar()
-            # 同理，删除 created_at
-            data_sql = text(f'SELECT id, text, metadata_, node_id FROM "{safe_table}" ORDER BY node_id LIMIT :lim OFFSET :off')
+            # 💥 关键修复：将 node_id 替换为 id，按物理写入顺序正序排列
+            data_sql = text(f'SELECT id, text, metadata_, node_id FROM "{safe_table}" ORDER BY id ASC LIMIT :lim OFFSET :off')
             rows = await conn.execute(data_sql, {"lim": limit, "off": offset})
 
         chunks = []
@@ -123,7 +123,7 @@ async def fetch_chunks(engine: AsyncEngine, table: str, search: str = "", offset
                 "text": txt, 
                 "metadata": meta, 
                 "node_id": r[3],
-                "created_at": "—", # 占位符，保持前端 UI 不变
+                "created_at": "—", # 保持 UI 不变
                 "char_len": len(txt),
                 "token_est": max(1, len(txt) // 2),
                 "source": meta.get("file_name") or meta.get("source") or "未知来源",
