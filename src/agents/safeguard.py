@@ -89,6 +89,12 @@ def parse_safeguard_output(output: str) -> SafeguardOutput:
 
 class Safeguard:
     def __init__(self) -> None:
+        # 检查是否启用安全防护
+        if not settings.ENABLE_SAFEGUARD:
+            print("安全防护已禁用（通过ENABLE_SAFEGUARD配置）")
+            self.model = None
+            return
+            
         if settings.DASHSCOPE_API_KEY is None:
             print("DASHSCOPE_API_KEY not set, skipping Safeguard")
             self.model = None

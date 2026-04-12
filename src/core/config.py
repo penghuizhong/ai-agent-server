@@ -134,6 +134,12 @@ class Settings(BaseSettings):
 
     EMBEDDING_MODEL_NAME: str | None = None
 
+    # 安全防护配置
+    ENABLE_SAFEGUARD: bool = Field(
+        default=True,
+        description="是否启用安全防护（提示注入检测）"
+    )
+
     # Azure OpenAI Settings
     AZURE_OPENAI_API_KEY: SecretStr | None = None
     AZURE_OPENAI_ENDPOINT: str | None = None
