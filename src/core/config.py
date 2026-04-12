@@ -19,6 +19,7 @@ from schema.models import (
     AWSModelName,
     AzureOpenAIModelName,
     DeepseekModelName,
+    DashScopeModelName,
     FakeModelName,
     GoogleModelName,
     GroqModelName,
@@ -146,6 +147,7 @@ class Settings(BaseSettings):
             Provider.OPENAI: self.OPENAI_API_KEY,
             Provider.OPENAI_COMPATIBLE: self.COMPATIBLE_BASE_URL and self.COMPATIBLE_MODEL,
             Provider.DEEPSEEK: self.DEEPSEEK_API_KEY,
+            Provider.DASHSCOPE: self.DASHSCOPE_API_KEY,
             Provider.ANTHROPIC: self.ANTHROPIC_API_KEY,
             Provider.GOOGLE: self.GOOGLE_API_KEY,
             Provider.VERTEXAI: self.GOOGLE_APPLICATION_CREDENTIALS,
@@ -174,6 +176,10 @@ class Settings(BaseSettings):
                     if self.DEFAULT_MODEL is None:
                         self.DEFAULT_MODEL = DeepseekModelName.DEEPSEEK_CHAT
                     self.AVAILABLE_MODELS.update(set(DeepseekModelName))
+                case Provider.DASHSCOPE:
+                    if self.DEFAULT_MODEL is None:
+                        self.DEFAULT_MODEL = DashScopeModelName.QWEN_TURBO
+                    self.AVAILABLE_MODELS.update(set(DashScopeModelName))
                 case Provider.ANTHROPIC:
                     if self.DEFAULT_MODEL is None:
                         self.DEFAULT_MODEL = AnthropicModelName.HAIKU_45

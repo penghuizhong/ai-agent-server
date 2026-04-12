@@ -65,6 +65,7 @@ def format_safety_message(safety: SafeguardOutput) -> AIMessage:
 
 async def acall_model(state: AgentState, config: RunnableConfig) -> AgentState:
     m = get_model(config["configurable"].get("model", settings.DEFAULT_MODEL))
+    print(f"模型: {m}")
     model_runnable = wrap_model(m)
     response = await model_runnable.ainvoke(state, config)
 
@@ -135,3 +136,5 @@ def pending_tool_calls(state: AgentState) -> Literal["tools", "done"]:
 agent.add_conditional_edges("model", pending_tool_calls, {"tools": "tools", "done": END})
 
 rag_assistant = agent.compile()
+
+# %%

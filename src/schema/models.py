@@ -7,6 +7,7 @@ class Provider(StrEnum):
     OPENAI_COMPATIBLE = auto()
     AZURE_OPENAI = auto()
     DEEPSEEK = auto()
+    DASHSCOPE = auto()
     ANTHROPIC = auto()
     GOOGLE = auto()
     VERTEXAI = auto()
@@ -35,7 +36,19 @@ class AzureOpenAIModelName(StrEnum):
 class DeepseekModelName(StrEnum):
     """https://api-docs.deepseek.com/quick_start/pricing"""
 
-    DEEPSEEK_CHAT = "deepseek-chat"
+    DEEPSEEK_CHAT = "deepseek-chat" # 适合大多数对话场景，提供良好的性能和响应质量。
+    DEEPSEEK_REASONER = "deepseek-reasoner" # 适合需要复杂推理的任务，例如法律分析、科学研究等。
+
+class DashScopeModelName(StrEnum):
+    """https://help.aliyun.com/zh/dashscope/developer-reference/model-introduction"""
+
+    QWEN_TURBO = "qwen-turbo"   # 极速型、高性价比。
+    QWEN_PLUS = "qwen-plus"     # 增强型、适合对话和复杂指令。
+    QWEN_MAX = "qwen-max"       # 旗舰型、适合复杂场景和大规模部署。
+    QWEN_LONG = "qwen-long"     # 长文本型、适合处理长文本输入和输出的场景。
+    # 开源系列
+    QWEN2_5_72B_INSTRUCT = "qwen2.5-72b-instruct"
+    QWEN2_5_7B_INSTRUCT = "qwen2.5-7b-instruct"
 
 
 class AnthropicModelName(StrEnum):
@@ -120,4 +133,5 @@ AllModelEnum: TypeAlias = (
     | OllamaModelName
     | OpenRouterModelName
     | FakeModelName
+    | DashScopeModelName
 )

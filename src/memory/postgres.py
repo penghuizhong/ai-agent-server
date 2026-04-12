@@ -13,8 +13,8 @@ logger = logging.getLogger(__name__)
 
 def validate_postgres_config() -> None:
     """
-    Validate that all required PostgreSQL configuration is present.
-    Raises ValueError if any required configuration is missing.
+    验证所有必需的PostgreSQL配置是否存在。
+    如果缺少任何必需的配置，则引发ValueError。
     """
     required_vars = [
         "POSTGRES_USER",
@@ -27,20 +27,20 @@ def validate_postgres_config() -> None:
     missing = [var for var in required_vars if not getattr(settings, var, None)]
     if missing:
         raise ValueError(
-            f"Missing required PostgreSQL configuration: {', '.join(missing)}. "
-            "These environment variables must be set to use PostgreSQL persistence."
+            f"缺少必需的PostgreSQL配置: {', '.join(missing)}。 "
+            "必须设置这些环境变量才能使用PostgreSQL持久化。"
         )
 
     if settings.POSTGRES_MIN_CONNECTIONS_PER_POOL > settings.POSTGRES_MAX_CONNECTIONS_PER_POOL:
         raise ValueError(
-            f"POSTGRES_MIN_CONNECTIONS_PER_POOL ({settings.POSTGRES_MIN_CONNECTIONS_PER_POOL}) must be less than or equal to POSTGRES_MAX_CONNECTIONS_PER_POOL ({settings.POSTGRES_MAX_CONNECTIONS_PER_POOL})"
+            f"POSTGRES_MIN_CONNECTIONS_PER_POOL ({settings.POSTGRES_MIN_CONNECTIONS_PER_POOL}) 必须小于或等于 POSTGRES_MAX_CONNECTIONS_PER_POOL ({settings.POSTGRES_MAX_CONNECTIONS_PER_POOL})"
         )
 
 
 def get_postgres_connection_string() -> str:
-    """Build and return the PostgreSQL connection string from settings."""
+    """从设置中构建并返回PostgreSQL连接字符串。"""
     if settings.POSTGRES_PASSWORD is None:
-        raise ValueError("POSTGRES_PASSWORD is not set")
+        raise ValueError("POSTGRES_PASSWORD 未设置")
     return (
         f"postgresql://{settings.POSTGRES_USER}:"
         f"{settings.POSTGRES_PASSWORD.get_secret_value()}@"
@@ -51,18 +51,31 @@ def get_postgres_connection_string() -> str:
 
 @asynccontextmanager
 async def get_postgres_saver():
-    """Initialize and return a PostgreSQL saver instance based on a connection pool for more resilent connections."""
+    """
+    初始化并返回基于连接池的PostgreSQL保存器实例，以实现更弹性的连接。
+    
+    返回:
+        AsyncPostgresSaver: 用于保存检查点的PostgreSQL保存器实例
+        
+    功能:
+        1. 验证PostgreSQL配置
+        2. 创建连接池
+        3. 初始化AsyncPostgresSaver
+        4. 设置检查点表
+    """
     validate_postgres_config()
-    application_name = settings.POSTGRES_APPLICATION_NAME + "-" + "saver"
+    # 处理POSTGRES_APPLICATION_NAME可能为None的情况
+    base_app_name = settings.POSTGRES_APPLICATION_NAME or "agent_service"
+    application_name = f"{base_app_name}-saver"
 
     async with AsyncConnectionPool(
-        get_postgres_connection_string(),
+        conninfo=get_postgres_connection_string(),
         min_size=settings.POSTGRES_MIN_CONNECTIONS_PER_POOL,
         max_size=settings.POSTGRES_MAX_CONNECTIONS_PER_POOL,
-        # Langgraph requires autocommmit=true and row_factory to be set to dict_row.
-        # Application_name is passed so you can identify the connection in your Postgres database connection manager.
+        # Langgraph要求autocommit=true且row_factory设置为dict_row。
+        # 传递application_name以便您可以在Postgres数据库连接管理器中识别连接。
         kwargs={"autocommit": True, "row_factory": dict_row, "application_name": application_name},
-        # makes sure that the connection is still valid before using it
+        # 确保在使用连接之前它仍然是有效的
         check=AsyncConnectionPool.check_connection,
     ) as pool:
         try:
@@ -76,22 +89,30 @@ async def get_postgres_saver():
 @asynccontextmanager
 async def get_postgres_store():
     """
-    Get a PostgreSQL store instance based on a connection pool for more resilent connections.
-
-    Returns an AsyncPostgresStore instance that can be used with async context manager pattern.
-
+    获取基于连接池的PostgreSQL存储实例，以实现更弹性的连接。
+    
+    返回:
+        AsyncPostgresStore: 可用于异步上下文管理器模式的PostgreSQL存储实例
+        
+    功能:
+        1. 验证PostgreSQL配置
+        2. 创建连接池
+        3. 初始化AsyncPostgresStore
+        4. 设置存储表
     """
     validate_postgres_config()
-    application_name = settings.POSTGRES_APPLICATION_NAME + "-" + "store"
+    # 处理POSTGRES_APPLICATION_NAME可能为None的情况
+    base_app_name = settings.POSTGRES_APPLICATION_NAME or "agent_service"
+    application_name = f"{base_app_name}-store"
 
     async with AsyncConnectionPool(
-        get_postgres_connection_string(),
+        conninfo=get_postgres_connection_string(),
         min_size=settings.POSTGRES_MIN_CONNECTIONS_PER_POOL,
         max_size=settings.POSTGRES_MAX_CONNECTIONS_PER_POOL,
-        # Langgraph requires autocommmit=true and row_factory to be set to dict_row
-        # Application_name is passed so you can identify the connection in your Postgres database connection manager.
+        # Langgraph要求autocommit=true且row_factory设置为dict_row
+        # 传递application_name以便您可以在Postgres数据库连接管理器中识别连接。
         kwargs={"autocommit": True, "row_factory": dict_row, "application_name": application_name},
-        # makes sure that the connection is still valid before using it
+        # 确保在使用连接之前它仍然是有效的
         check=AsyncConnectionPool.check_connection,
     ) as pool:
         try:

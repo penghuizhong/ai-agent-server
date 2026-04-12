@@ -1,5 +1,6 @@
 from functools import cache
 from typing import TypeAlias
+from pydantic import SecretStr
 
 from langchain_anthropic import ChatAnthropic
 from langchain_aws import ChatBedrock
@@ -17,6 +18,7 @@ from schema.models import (
     AWSModelName,
     AzureOpenAIModelName,
     DeepseekModelName,
+    DashScopeModelName,
     FakeModelName,
     GoogleModelName,
     GroqModelName,
@@ -26,6 +28,7 @@ from schema.models import (
     OpenRouterModelName,
     VertexAIModelName,
 )
+
 
 _MODEL_TABLE = (
     {m: m.value for m in OpenAIModelName}
@@ -40,6 +43,7 @@ _MODEL_TABLE = (
     | {m: m.value for m in OllamaModelName}
     | {m: m.value for m in OpenRouterModelName}
     | {m: m.value for m in FakeModelName}
+    | {m: m.value for m in DashScopeModelName}
 )
 
 
@@ -47,7 +51,7 @@ class FakeToolModel(FakeListChatModel):
     def __init__(self, responses: list[str]):
         super().__init__(responses=responses)
 
-    def bind_tools(self, tools):
+    def bind_tools(self, tools, tool_choice=None, **kwargs):
         return self
 
 
@@ -106,6 +110,13 @@ def get_model(model_name: AllModelEnum, /) -> ModelT:
             base_url="https://api.deepseek.com",
             api_key=settings.DEEPSEEK_API_KEY,
         )
+    if model_name in DashScopeModelName:
+        return ChatOpenAI(
+        model=api_model_name,
+        base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+        api_key=settings.DASHSCOPE_API_KEY,
+        streaming=True,
+    )
     if model_name in AnthropicModelName:
         return ChatAnthropic(model_name=api_model_name, temperature=0.5, streaming=True, timeout=60, stop=None)
     if model_name in GoogleModelName:
@@ -121,10 +132,10 @@ def get_model(model_name: AllModelEnum, /) -> ModelT:
     if model_name in OllamaModelName:
         if settings.OLLAMA_BASE_URL:
             chat_ollama = ChatOllama(
-                model=settings.OLLAMA_MODEL, temperature=0.5, base_url=settings.OLLAMA_BASE_URL
+                model=settings.OLLAMA_MODEL or "llama3", temperature=0.5, base_url=settings.OLLAMA_BASE_URL
             )
         else:
-            chat_ollama = ChatOllama(model=settings.OLLAMA_MODEL, temperature=0.5)
+            chat_ollama = ChatOllama(model=settings.OLLAMA_MODEL or "llama3", temperature=0.5)
         return chat_ollama
     if model_name in OpenRouterModelName:
         return ChatOpenAI(
@@ -132,9 +143,11 @@ def get_model(model_name: AllModelEnum, /) -> ModelT:
             temperature=0.5,
             streaming=True,
             base_url="https://openrouter.ai/api/v1/",
-            api_key=settings.OPENROUTER_API_KEY,
+            api_key=SecretStr(settings.OPENROUTER_API_KEY or ""),
         )
     if model_name in FakeModelName:
         return FakeToolModel(responses=["This is a test response from the fake model."])
 
     raise ValueError(f"Unsupported model: {model_name}")
+
+
