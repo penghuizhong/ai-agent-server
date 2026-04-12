@@ -1,9 +1,8 @@
 """
 方圆智版 · RAG 知识库入库系统
-Streamlit 可视化入库 UI (彻底解耦版)
+Streamlit 可视化入库 UI (终极纯净同步版)
 """
 
-import asyncio
 import time
 import os
 from pathlib import Path
@@ -396,7 +395,7 @@ with st.sidebar:
     st.markdown("""
     <div style="padding:16px 0 8px">
         <div style="font-size:16px;font-weight:700;color:#4fc3f7;letter-spacing:0.1em">⬡ 方圆智版</div>
-        <div style="font-size:10px;color:#4a5568;letter-spacing:0.2em;margin-top:2px">KNOWLEDGE BASE INGESTOR v1.0</div>
+        <div style="font-size:10px;color:#4a5568;letter-spacing:0.2em;margin-top:2px">KNOWLEDGE BASE INGESTOR (SYNC)</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -424,7 +423,6 @@ with st.sidebar:
 
     st.markdown('<div class="sidebar-section">// PostgreSQL 配置</div>', unsafe_allow_html=True)
 
-    # ─── ✨ 核心改动 2：侧边栏使用 .env 解析出来的值 ───
     pg_host = st.text_input("Host", value=ENV_PG_HOST, key="pg_host", label_visibility="visible", disabled=True)
     pg_db   = st.text_input("Database", value=ENV_PG_DB, key="pg_db", label_visibility="visible", disabled=True)
     pg_user = st.text_input("User", value=ENV_PG_USER, key="pg_user", label_visibility="visible", disabled=True)
@@ -450,7 +448,7 @@ st.markdown("""
     <div style="display:flex;align-items:center;justify-content:space-between;">
         <div>
             <div class="hero-title">⬡ Knowledge Base Ingestor</div>
-            <div class="hero-sub">方圆智版 · 真实入库引擎已挂载 (.ENV 隔离直连模式)</div>
+            <div class="hero-sub">方圆智版 · 真实入库引擎已挂载 (纯同步直连模式)</div>
         </div>
         <a href="/chunk_viewer" target="_self" style="
             display: inline-flex;
@@ -523,14 +521,14 @@ with col_right:
     st.markdown("### ⬡ Execution Info")
     st.markdown("""
     <div style="font-size:12px;line-height:2;color:#a0aec0; background: #0e1520; padding: 12px; border-radius: 6px; border: 1px solid #1e2a3a;">
-        ✓ 系统将直接调用 <code>ingest_with_llama_index()</code> <br>
+        ✓ 系统将<b>纯同步</b>调用 <code>ingest_with_llama_index()</code> <br>
         ✓ 进度将取决于文档大小与千问接口响应速度 <br>
         ✓ 入库完成后可直接跳转至 <b>Chunk Viewer</b> 校验
     </div>
     """, unsafe_allow_html=True)
 
 
-# ─── 异步执行 ────────────────────────────────────────────────────────────────
+# ─── ✨ 核心改动 3：彻底的同步执行逻辑 ─────────────────────────────────────
 
 def add_log(msg, level="info"):
     st.session_state.logs.append({"ts": ts(), "msg": msg, "level": level})
@@ -546,13 +544,10 @@ if do_ingest:
         st.error("⚠ 请先点击 SCAN DIR 扫描文件目录，确认有文件后再入库。")
     else:
         st.session_state.logs = []
-        add_log(f"开始执行真实入库任务，目标目录：{st.session_state.file_dir}", "info")
+        add_log(f"开始执行同步入库任务，目标目录：{st.session_state.file_dir}", "info")
         update_stage(0, "done")
         update_stage(1, "active")
         add_log("正在构建 LlamaIndex 引擎...", "dim")
-        
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
         
         try:
             with st.spinner("🚀 正在调用千问 DashScope 进行深度向量化，这可能需要几分钟时间，请勿刷新页面..."):
@@ -560,7 +555,8 @@ if do_ingest:
                 update_stage(2, "active")
                 update_stage(3, "active")
                 
-                loop.run_until_complete(ingest_with_llama_index(st.session_state.file_dir))
+                # 💥 关键改动：直接像普通函数一样调用，彻底抛弃 event_loop
+                ingest_with_llama_index(st.session_state.file_dir)
                 
                 update_stage(2, "done")
                 update_stage(3, "done")

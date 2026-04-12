@@ -6,7 +6,7 @@ from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
 from core import get_model, settings
-from schema.models import GroqModelName
+from schema.models import DeepseekModelName
 
 
 class SafetyAssessment(Enum):
@@ -89,11 +89,11 @@ def parse_safeguard_output(output: str) -> SafeguardOutput:
 
 class Safeguard:
     def __init__(self) -> None:
-        if settings.GROQ_API_KEY is None:
-            print("GROQ_API_KEY not set, skipping Safeguard")
+        if settings.DEEPSEEK_API_KEY is None:
+            print("DEEPSEEK_API_KEY not set, skipping Safeguard")
             self.model = None
             return
-        self.model = get_model(GroqModelName.GPT_OSS_SAFEGUARD_20B).with_config(
+        self.model = get_model(DeepseekModelName.DEEPSEEK_CHAT).with_config(
             tags=["skip_stream"]
         )
         self.system_prompt = SystemMessage(content=safeguard_instructions)

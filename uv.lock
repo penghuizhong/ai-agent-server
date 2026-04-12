@@ -824,12 +824,12 @@ dependencies = [
 
 [package.dev-dependencies]
 client = [
-    { name = "asyncpg" },
     { name = "httpx" },
     { name = "llama-index" },
     { name = "llama-index-embeddings-dashscope" },
     { name = "llama-index-readers-file" },
     { name = "llama-index-vector-stores-postgres" },
+    { name = "psycopg", extra = ["binary", "pool"] },
     { name = "pydantic" },
     { name = "python-dotenv" },
     { name = "sqlalchemy" },
@@ -882,12 +882,12 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 client = [
-    { name = "asyncpg", specifier = "~=0.31.0" },
     { name = "httpx", specifier = "~=0.28.0" },
     { name = "llama-index", specifier = "~=0.14.17" },
     { name = "llama-index-embeddings-dashscope", specifier = "~=0.5.0" },
     { name = "llama-index-readers-file", specifier = "~=0.5.2" },
     { name = "llama-index-vector-stores-postgres", specifier = "~=0.6.0" },
+    { name = "psycopg", extras = ["binary", "pool"], specifier = "~=3.2.4" },
     { name = "pydantic", specifier = "~=2.11.5" },
     { name = "python-dotenv", specifier = "~=1.0.1" },
     { name = "sqlalchemy", specifier = "~=2.0.36" },
